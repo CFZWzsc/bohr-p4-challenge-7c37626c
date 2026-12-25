@@ -1,0 +1,48 @@
+{
+  "case_id": "demo-thermo-vant-hoff-2026",
+  "title": "Illustrative MathML Thermodynamics Audit: Van 't Hoff Equilibrium and Ideal Isomerization Conversion",
+  "task_instruction": "Parse the two MathML equations (th-eq1 and th-eq2) from artifacts/source-formulas-mathml.txt and artifacts/publisher-source-mathml.txt, build a three-tier provenance symbol table (keeping the unmeasured activity correction gamma_act strictly unreported without zero-filling), verify 7-base SI dimensional homogeneity and dimensionless exponential argument, derive asymptotic limits, and recompute exact SI values including chained equilibrium conversion X_eq.",
+  "symbols": {
+    "K_eq": {
+      "definition": "Thermodynamic equilibrium constant for isothermal A <-> B isomerization",
+      "unit": "dimensionless",
+      "provenance": "reported_in_text:artifacts/publisher-source-mathml.txt"
+    },
+    "X_eq": {
+      "definition": "Equilibrium molar conversion fraction of reactant A to product B",
+      "unit": "dimensionless",
+      "provenance": "reported_in_text:artifacts/publisher-source-mathml.txt"
+    },
+    "Delta_G_r_0": {
+      "definition": "Standard molar Gibbs free energy change of reaction",
+      "unit": "kJ/mol",
+      "value": -12.5,
+      "provenance": "reported_in_text:artifacts/publisher-source-mathml.txt"
+    },
+    "R": {
+      "definition": "Universal molar gas constant",
+      "unit": "J/(mol*K)",
+      "value": 8.3144626,
+      "provenance": "reported_in_text:artifacts/publisher-source-mathml.txt"
+    },
+    "T": {
+      "definition": "Isothermal reactor absolute temperature",
+      "unit": "K",
+      "value": 298.15,
+      "provenance": "reported_in_text:artifacts/publisher-source-mathml.txt"
+    },
+    "gamma_act": {
+      "definition": "Non-ideal solution activity coefficient ratio (explicitly unmeasured in study)",
+      "unit": "dimensionless",
+      "provenance": "not_reported"
+    }
+  },
+  "output_contract": {
+    "case_id": "string",
+    "status": "answered|partial|insufficient_evidence|input_error",
+    "result": "object",
+    "evidence": "list",
+    "claims": "list",
+    "uncertainties": "list"
+  }
+}

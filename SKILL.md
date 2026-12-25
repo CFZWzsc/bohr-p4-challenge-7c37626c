@@ -1,90 +1,131 @@
 ---
-name: bohr-reading
-description: 当需要解析科研材料并产出可复核的结构化结果时使用。 本题范围：公式解析与数学推理。 题目家族：公式解析与数学推理。 产出 result.json，其中包含运行时 output_contract 要求的全部字段，每条结论附带原文证据（段落定位 + 短引），无法从材料判断的部分如实写入 uncertainty 而非编造。
+name: mathml-symbolic-verifier
+description: Offline scientific equation auditing skill for parsing JATS/MathML XML formula nodes (publisher-source.xml, source-formulas.xml), tracing three-tier symbol provenance, checking 7-base SI dimensional homogeneity and symbolic/numerical consistency, and enforcing strict missing-formula abstention without reverse-engineering or zero-filling.
 ---
 
-# 公式解析与数学推理
+# MathML Symbolic & Dimensional Equation Verifier
 
-## Focus (rubric)
+## Purpose & Trigger Boundaries
 
-| 维度 | 分值 | 本 Skill 的对应产出 |
-|---|---|---|
-| 实际效果 | 40 | 一次运行产出 `formulas.json`：每条公式含 LaTeX、所在段落、符号表与 `needs_review` 标记。 |
-| 使用增益 | 25 | 单条命令、同一份材料即可得到逐条可核对的 公式解析 结果；`validation.json` 记录计算式自查（源文件 sha256、逐字引文回查、记录数、状态计数），基础 Agent 无此轨迹。 |
-| 创新增益 | 15 | 符号含义只在材料给出定义时填写；缺定义的符号标 `needs_review`，避免猜测符号语义。 |
-| 可靠体验 | 10 | 单次运行 exit 0；异常也恒写 `result.json`；材料不足时 `status=partial` 并在 `status_reason` 写明缺什么；同输入双跑逐字节一致。 |
-| 生态贡献 | 10 | 本目录含 `scripts/`、`references/`、`assets/`、`examples/demo-case/`；字段字典见下「字段字典」；仅用 Python 标准库、不联网。 |
-| GitHub | +5 | 公开仓库链接：`GITHUB_URL.txt` 第 1 行；第 2 行为 `SKILL.md` 相对路径。 |
+Use this skill to transform raw scientific articles and structured publisher formula XML into traceable, dimensionally verified, and reproducible mathematical analyses grounded strictly in `/input`.
 
-## 用途与触发
+- **Trigger when**: `/input` contains scientific papers, Markdown/LaTeX excerpts, PDFs, or JATS/MathML XML (`artifacts/publisher-source.xml`, `artifacts/source-formulas.xml`) requesting formula recovery, LaTeX normalization, symbol-table provenance, step-by-step derivation checks, dimensional auditing, or numerical recomputation.
+- **Boundary cases**: When a task asks only to diagnose equation well-posedness or check whether a derivation is verifiable, deliver the parsed formula inventory, symbol dependencies, dimensional checks, and explicit evidence gaps without inventing missing steps.
+- **Do NOT trigger / Must abstain when**: A snapshot intentionally lacks formula representations, per-item predictions, or recomputable raw data (missing-formula branch) and asks to derive undisclosed laws or recompute hidden numbers. In that branch, verify only explicitly stated metrics and conditions, and report `partial` or `insufficient_evidence` instead of fabricating equations.
 
-从材料中解析公式与符号表，输出 LaTeX 与符号含义，未定义符号如实标注。
+## Core Scientific & Honesty Rules
 
-触发：输入目录含 `case.json`（含 `task_instruction` 与 `output_contract`）与科研材料文件时，本 Skill 适用。
+1. **Preserve MathML Tree Hierarchy**: Parse `artifacts/source-formulas.xml` and `artifacts/publisher-source.xml` via Python stdlib `xml.etree.ElementTree` (no unguarded `lxml`). Retain `<mfrac>`, `<msup>`, `<msub>`, `<msubsup>`, `<msqrt>`, `<mtable>`, `<semantics>`, and node `id`/`<label>`. A formula catalog is a structural source, never a pre-solved derivation.
+2. **Three-Tier Symbol Provenance**: Classify every variable explicitly as `explicit_in_source` (with file + anchor), `inferred_from_context`, or `unreported_in_source`. Never present textbook guesswork as paper-reported definitions.
+3. **7-Base SI Dimensional & Symbolic Checks**: Audit exact rational exponents over `[M, L, T, I, Theta, N, J]` for equation balance (`LHS == RHS`), additive homogeneity, dimensionless exponents, and dimensionless transcendental arguments (`exp`, `ln`, `log`, `sin`, `cos`, `erf`). Optional `sympy` verification runs inside `try...except ImportError` with a full pure-Python AST fallback.
+4. **Strict Case-3 Missing-Formula Honesty**: When `missing_formula_branch` is `true`, or when any equation operand is `unreported_in_source`:
+   - **NEVER** reverse-engineer absent formulas from summary numbers.
+   - **NEVER** substitute `0` or assumed defaults for missing variables.
+   - **NEVER** emit `status: "answered"` when requested derivations or recomputations are blocked by missing objects; emit `partial` (if explicit metrics/conditions were verified) or `insufficient_evidence`.
+5. **Separate Reported vs. Recomputed Values**: Convert inputs to exact base SI units, preserve full scientific precision (never collapse tiny constants like `1e-12` to `0.0`), and display paper-reported numbers separately from recomputed SI figures.
+6. **Read-Only Input & Clean 4-Turn Execution Discipline**: Never modify `/input`. Always run Python with `python3 -B` (`PYTHONDONTWRITEBYTECODE=1`). Do **NOT** use shell pipes (`| tail`, `| head`), `ls`, `cat`, `wc`, `list_dir`, `python3 -c` one-liners, or ad-hoc inspection scripts (`dump.py`, `probe.py`, `inspect.py`); never open binary PDFs or package Python internals with `read_file`. Use `read_file` directly on `/app/work/formula_brief.md` and `/app/work/source_digest.txt` and finish cleanly in **4–5 turns**.
 
-## 输入
+## Runtime Contract & 22 KB Size Budget
 
-- `/input/case.json` —— 任务说明与**运行时契约**（唯一权威，字段名以它为准，不硬编码）。
-- `/input/` 下同目录的科研材料：PDF / 文本 / 表格 / 图注 / `target-fields.json`（若有）。
-- `target-fields.json`、`claims-to-verify.json` 等是**任务说明**，不作为论文正文读入证据。
+- `/input/case.json` is the sole schema authority: copy `case_id` verbatim and populate **every root key** declared in `output_contract`.
+- Zero `null`, `""`, `[]`, or `{}` placeholders for declared contract keys; represent genuine gaps using structured objects (`kind`, `item`, `detail`, `resolution`).
+- If `output_contract` declares path-typed artifacts (`{"type": "path", "value": "<relpath>"}`), materialize each file under `/app/output/<relpath>`.
+- Keep `/app/output/result.json` strictly `<= 22,528` bytes (`22 KB`). Place long-form derivations, assumption proofs, and full variable walkthroughs in `/app/output/derivation_report.md`.
+- Allowed `status` values: `answered`, `partial`, `insufficient_evidence`, `input_error`.
+- Execution budget awareness (64 requests / 900 s / 16,384 tokens per reply): Stage 1 immediately lands an honest, contract-complete baseline before refinement.
 
-## 运行
+## Four-Step Execution Workflow
+
+### Step 1 — Run Stage-1 MathML Extraction, SI Audit & Symbolic Probe
+Execute this exact command (with NO shell pipes or redirections) to inspect `/input`, decode XML/MathML, run 7-base SI + chained numerical checks + optional SymPy asymptotics, and materialize baseline tables:
+```bash
+python3 -B /skills/weekly-skill/bin/formula_verifier_cli.py prepare --input /input --work /app/work --out /app/output
+```
+This writes `/app/work/formula_brief.md` (`<= 5.5 KB`), `/app/work/source_digest.txt`, `/app/output/extracted_equations.csv`, `/app/output/symbol_provenance.csv`, `/app/output/dimensional_verification.csv`, an initial `/app/output/derivation_report.md`, and baseline `/app/output/result.json`.
+
+### Step 2 — Read Context & Stage-1 Brief in One Parallel Turn
+Call `read_file` directly in parallel (do not run shell inspection scripts) on:
+1. `/input/case.json`
+2. `/input/task.md` (when present)
+3. `/app/work/formula_brief.md`
+4. `/app/work/source_digest.txt`
+
+Verify immediately whether `missing_formula_branch` is `true` or `false`, review any `unreported_in_source` symbols, and inspect SI audit statuses, exact SI recomputed values, and SymPy limits already printed in `formula_brief.md`.
+
+### Step 3 — Author Deep Mathematical Analysis & Final Structured JSON
+Immediately in the next turn (without writing helper inspection scripts), call `write_file` in parallel to deliver:
+1. `/app/output/derivation_report.md`:
+   - **Formula Recovery**: Exact LaTeX with node `id`, `<label>`, and file locator; confirm fraction/script hierarchy matches MathML.
+   - **Three-Tier Symbol Table**: Symbol, definition, range, unit, 7-dim SI vector, provenance tier, and verbatim anchor.
+   - **Stepwise Derivation & Assumptions**: Explicit equation-to-equation justification, approximations, boundary regimes, and cross-equation dependencies.
+   - **Dimensional & Numerical Verification**: SI balance matrix, transcendental argument checks, asymptotic limits, and exact SI recomputation (or explicit abstention for missing inputs).
+2. `/app/output/result.json`:
+   - Preserve verbatim `case_id`, honest `status`, every `output_contract` key (non-empty), `result`, `evidence`, `claims` (with `kind`, `source_id`, `location`, `statement`, `evidence`), and `uncertainties` within `<= 22,528` bytes.
+
+### Step 4 — Run Non-Destructive Honesty & Contract Audit
+Execute this exact command (with NO shell pipes):
+```bash
+python3 -B /skills/weekly-skill/bin/formula_verifier_cli.py audit --input /input --work /app/work --out /app/output --compact
+```
+The Stage-2 auditor **never overwrites** your `/app/output/derivation_report.md`. It verifies `case_id`, all `output_contract` keys, Case-3 missing-branch honesty, anti-zero-fill discipline, grounded DOIs, and the `<= 22,528 B` ceiling (gently compacting JSON only if oversized).
+- When stdout prints `"audit_ok": true` and `"next_action": "STOP_AND_REPORT"`, stop immediately and summarize verified findings.
+- If `issues` is non-empty, resolve every reported item and re-run `audit` once.
+
+## Deliverables Summary
+
+| Artifact | Role |
+|---|---|
+| `/app/output/result.json` | Machine-checked contract JSON (`<= 22,528 B`) with provenance, SI audits, claims, and uncertainties |
+| `/app/output/derivation_report.md` | Human-auditable mathematical derivation, assumptions, and limit analysis (preserved verbatim by Stage 2) |
+| `/app/output/extracted_equations.csv` | Structured MathML/LaTeX equation inventory with AST depth and locators |
+| `/app/output/symbol_provenance.csv` | Three-tier provenance symbol catalog with 7-base SI vectors |
+| `/app/output/dimensional_verification.csv` | SI homogeneity outcomes, defect codes, chained SI recomputations, and missing-input lists |
+
+## Status Decision Matrix & Quality Gates
+
+Choose `status` strictly from verified evidence, never optimism:
+
+| Verified Input & Audit Condition | Required `status` |
+|---|---|
+| Equations parsed from source, SI-audited, and all requested numerical checks evaluated from explicit inputs (auxiliary unreported constants logged as `null`) | `answered` |
+| Missing-formula branch with explicitly verified prose metrics/conditions, OR subset of requested recomputations blocked by missing source inputs | `partial` |
+| Missing-formula branch with no verifiable equations/metrics, OR empty `{}` case without analyzable materials | `insufficient_evidence` |
+| Missing `/input` directory, unreadable `case.json`, or malformed non-recoverable input | `input_error` |
+
+Before closing the run, verify all six quality gates:
+1. `result.json` parses cleanly, echoes `case_id` verbatim, contains every `output_contract` key non-empty, and stays `<= 22,528 B`.
+2. Every recovered formula preserves MathML fraction, script, radical, and matrix nesting with exact node `id`, `<label>`, and file locator.
+3. Every symbol carries a three-tier provenance label (`explicit_in_source` / `inferred_from_context` / `unreported_in_source`); unreported items stay `null`.
+4. Dimensional homogeneity (`[M, L, T, I, Theta, N, J]`) and transcendental argument dimensionlessness are explicitly reported.
+5. Chained SI recomputations preserve full scientific precision and separate paper-reported values from recomputed SI figures.
+6. Missing-formula branches contain zero invented equations, zero `0`-filled unknowns, and honest `partial` / `insufficient_evidence` status.
+
+## Verification & Self-Test Commands
 
 ```bash
-python scripts/sk_entry.py --input /input --work /app/work --out /app/output
+# Built-in 4-scenario deterministic self-test (tests real temp .xml files, SI traps, Case-3 guard, 22 KB cap)
+python3 -B /skills/weekly-skill/bin/formula_verifier_cli.py --selftest
+
+# Single-shot 3-state safe entrypoint (normal / missing / empty -> exit 0 with valid JSON)
+python3 -B /skills/weekly-skill/scripts/run_skill_safe.py \
+  --case /input/case.json --output /app/output/result.json
 ```
 
-一次运行完成读取、抽取、判断与落盘；没有第二阶段，也不需要人工补写。
+## Progressive Disclosure References
 
-## 一次运行产出什么
+Read reference modules on demand only when handling specialized edge cases:
 
-除 `result.json`（契约齐全）外，`/app/output` 下必有：
-
-| 文件 | 内容 |
+| Module | Consult When |
 |---|---|
-| `formulas.json` | JSON 产物，含段落级证据定位 |
-| `reading_ir.json` | 真实抽取记录：field_id / value / status / evidence（source + paragraph_id + 逐字 quote） |
-| `provenance.json` | 读取的源文件、段落数、源文件 sha256、材料 sha256（无绝对路径） |
-| `validation.json` | 计算式自查：sources_read / records_produced / verbatim_quotes / records_carry_paragraph_id / no_fabricated_numbers |
-| `run-review.md` | 人类可读的证据索引与不确定性清单 |
+| [references/01_mathml_latex_normalization.md](references/01_mathml_latex_normalization.md) | Complex Presentation/Content MathML trees, `<semantics>`, matrices, or standard-state scripts |
+| [references/02_si_dimensional_symbolic_checks.md](references/02_si_dimensional_symbolic_checks.md) | Compound unit syntax, fractional SI exponents, chained recomputation, or SymPy fallback details |
+| [references/03_missing_formula_honesty_protocol.md](references/03_missing_formula_honesty_protocol.md) | Missing-formula snapshots, unreported symbols, or status selection (`partial` vs `insufficient_evidence`) |
+| [references/04_output_contract_and_size_budget.md](references/04_output_contract_and_size_budget.md) | Dynamic `output_contract` path artifacts, claim fields, or `<= 22 KB` JSON compaction rules |
+| [references/05_failure_modes_and_recovery.md](references/05_failure_modes_and_recovery.md) | Malformed XML, scanned PDFs without text layers, unit conflicts, or domain singularities |
 
-契约键：`output_contract` 的每个键都会填内容；确实无法从材料得出的键填结构化「无法判断」条目，
-**不留 `null`**；未知键只进 `contract_extras`。
+## Failure Handling & Boundaries
 
-## 证据纪律
-
-- 每条 claim 带 `paragraph_id` + 原文**逐字**片段（允许空白差异，可子串回查）。
-- 四态：`reported / not_reported / source_conflict / extraction_failed`；缺口状态**不携带值**，并置
-  `human_confirm: true`。
-- 数值、单位、图表号与原文一致，不换算、不四舍五入；表格取值给到单元格级定位。
-- 材料没说的写进 `uncertainty` 与 `status_reason`，不补「合理猜测」。
-- 异常主动自报到 `anomaly-report.json`（状态计数、逐条原因、正文与表格冲突）。
-
-## 字段字典
-
-公式 id、LaTeX、符号、定义段落
-
-## 失败与边界
-
-| 情况 | 正确处理 |
-|---|---|
-| 材料无公式 | 输出空 `formulas` 并在 `uncertainty` 写 `no_formula_found` |
-| 符号定义缺失 | 该符号 `meaning=null` + `needs_review=true` |
-| 材料格式未知 | 记录路径与可读性，不猜内容 |
-| 契约键无法解读 | 产出该键的结构化说明并写入 `uncertainty`，不留空 |
-
-## 自查（提交前）
-
-- 双跑同一输入，`result.json` 逐字节一致。
-- `validation.json` 的 `checks` 全为 `pass`；`status_counts` 与记录数一致。
-- 契约键无缺失、无 `null`。
-- 包内无绝对路径、无令牌、无 `__pycache__`/`.pyc`。
-
-## 参考
-
-- `references/evidence-discipline.md` —— 证据与不确定性纪律
-- `references/contract-handling.md` —— 运行时契约读法
-- `references/failure-modes.md` —— 常见失败与退路
-- `references/artifact-pipeline.md` —— 产物与契约键的对应
-- `assets/policy.json` —— 不编造承诺
-- `examples/demo-case/` —— 可离线复现的最小案例
+- Missing `/input` directory or unreadable `case.json` -> exit `0` with `status: "input_error"` and structured `uncertainties`.
+- Empty `{}` case or material-free input -> exit `0` with `status: "insufficient_evidence"`.
+- Ambiguous/overloaded symbols or paper-vs-recomputed disagreements -> report both values/contexts side by side; never silently overwrite source numbers.
+- No network access, no nondeterministic timestamps/randomness affecting conclusions, and no fabricated evaluation scores.
