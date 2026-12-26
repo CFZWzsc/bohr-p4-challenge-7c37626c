@@ -1,23 +1,42 @@
-runtime_environment:
-  python_min_version: "3.10"
+package_manifest:
+  skill_name: formula-ledger-audit
+  schema_revision: "2.0"
+  entrypoint_doc: SKILL.md
+  license: ISC
+
+execution_environment:
+  python_min: "3.10"
   network_access: disabled
-  input_mount_policy: read_only
-  bytecode_policy: "PYTHONDONTWRITEBYTECODE=1"
+  stdlib_first: true
+  guarded_optional_libraries:
+    - sympy
+    - lxml
+    - fitz
+    - pypdf
 
-xml_and_document_ingestion:
-  mathml_parser: "xml.etree.ElementTree (Python stdlib; no lxml dependency)"
-  supported_xml_dialects:
-    - "JATS disp-formula / inline-formula"
-    - "W3C MathML Presentation (mfrac, msup, msub, msubsup, msqrt, mroot, mfenced, mtable)"
-    - "W3C MathML Content (apply, ci, cn)"
-    - "MathML semantics with application/x-tex annotation"
-  optional_pdf_extractors:
-    - "PyMuPDF (fitz, guarded try/except ImportError)"
-    - "pypdf (guarded try/except ImportError)"
-    - "stdlib zlib FlateDecode text-stream fallback"
+modules:
+  cli: formula_ledger/cli.py
+  smoke_adapter: scripts/run_skill_safe.py
+  core_components:
+    - formula_ledger/mml_parser.py
+    - formula_ledger/si_algebra.py
+    - formula_ledger/abstention_probe.py
+    - formula_ledger/contract_auditor.py
 
-dimensional_and_symbolic_verification:
-  si_dimension_basis: "Exact 7-base rational exponents [M, L, T, I, Theta, N, J]"
-  algebra_ast: "Pure-Python recursive-descent expression parser and chained SI evaluator"
-  optional_symbolic_cas: "SymPy (guarded try/except ImportError; simplification and asymptotic limits)"
-  result_json_budget_bytes: 22528
+documentation:
+  references:
+    - references/mathml_semantics_guide.md
+    - references/si_dimension_and_recompute.md
+    - references/abstention_and_contract.md
+  illustrative_fixture:
+    - samples/arrhenius_kinetics_fixture/case.json
+    - samples/arrhenius_kinetics_fixture/task.md
+    - samples/arrhenius_kinetics_fixture/paper_excerpt.md
+    - samples/arrhenius_kinetics_fixture/artifacts/source_formulas_mathml.txt
+    - samples/arrhenius_kinetics_fixture/README_USAGE.md
+
+sandbox_paths:
+  input_readonly: /input
+  work_scratch: /app/work
+  deliverables_dir: /app/output
+  max_result_json_bytes: 22528

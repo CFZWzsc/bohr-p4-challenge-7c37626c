@@ -1,35 +1,38 @@
-# MathML 符号解析与七维量纲核验套件 — 作品提交说明
+# SUBMISSION — 论文公式账本与量纲复算审校 Skill
 
 ## 好任务
 
-学术文献中的核心定量关系往往编码在嵌套分式、复杂上下标、标准态标记与跨公式耦合链路中。日常科研阅读里，直接把公式拍平成纯文本或依赖通用对话模型做口头推演，极易触发四类失真：
-- **层级塌缩**：分子分母范围错位、上下标与幂次混淆，或将出版社 XML 公式目录误作现成推导结论；
-- **变量出处混杂**：把文献原文明确定义的物理量、语境推断项与完全未披露的参数混为一谈；
-- **量纲与数量级失察**：难以系统拦截左右端量纲失衡、异量纲相加、超越函数自变量带量纲以及小量级物理常数舍入归零等问题；
-- **缺失材料越界编造**：在原始快照本就不含公式表达、逐条预测或可复算数据时，擅自反推隐藏公式或将未知参数填 `0` 强行凑数。
-
-本作品聚焦于“结构可保真、出处可溯源、量纲与耦合复算可复跑、缺失分支敢于诚实弃权”的离线工程闭环，使 Agent 在复杂论文公式核验场景中产出可供科研人员直接复核的证据化交付物。
+科研文献中的核心数学关系通常嵌套在出版商 XML/MathML 的分式、复合上下标、根式与跨公式引用链中。一旦在阅读环节被粗暴拍平成单行文本，分子分母归属、指数作用域与符号下标极易失真；同时，不同论文的符号口径与单位体系并不统一，单靠人工回查极易漏检量纲不齐次或数量级换算错误。更棘手的是真实文献快照中还存在“不含公式表示或可复算原始数据”的残缺案例，若模型盲目反推公式或用 `0` 替代未报告参数，会产生极具误导性的虚假复算结论。因此，构建一套兼顾“MathML 无损结构还原、七维 SI 量纲代数学核验、链式数值复算与缺失分支诚实弃权”的专用阅读审校 Skill 具有直接科研复核价值。
 
 ## 好作品
 
-本套件采用独立模块化目录结构（`mathml_symbolic_verifier/` + `bin/formula_verifier_cli.py` + `scripts/run_skill_safe.py` + `references/` + `samples/thermo_mathml_demo/`），全流程严格离线、只读 `/input` 且不产生字节码缓存：
+本作品采用独立干净室模块化架构 `formula_ledger/`（零外部强依赖，纯 Python 标准库优先，可选 `lxml`/`fitz`/`pypdf`/`sympy` 均通过 `try ... except ImportError` 安全隔离）：
 
-1. **纯标准库 MathML 树解码与语料摄取（`xml_mathml_parser.py`）**：
-   - 仅依靠 Python 标准库 `xml.etree.ElementTree`（零 `lxml` 依赖），命名空间无关地解析 `artifacts/source-formulas.xml` 与 `artifacts/publisher-source.xml` 中的 `<disp-formula>`、`<inline-formula>`、`<semantics>`/`<annotation>`、Presentation MathML（分式/上下标/标准态符号/根号/矩阵）与 Content MathML（`<apply>` 树），同步兼容受保护的 PDF 文本回退链与 LaTeX 公式块。
-   - 自动将差量前缀（如 `ΔG`）与标准态上标（如 `°`、`‡`）保留为规范标识符，并记录每个公式的节点 ID、编号、AST 深度统计与段落原文语境；自动识别无公式节点与无原始数据的缺失分支并汇总原文已披露的显式指标。
-2. **精确七基量纲代数与拓扑耦合复算（`dimension_algebra_check.py`）**：
-   - 使用有理数 `Fraction` 表示 `[M, L, T, I, Theta, N, J]` 七个国际单位制基本量纲指数，内置递归下降复合单位解析器与纯 Python 表达式语法树核验器，自动检查等式两边一致、加减项同量纲、指数无量纲及 `exp/ln/log/sin/cos/erf` 自变量无量纲五大物理约束。
-   - 在严格禁止未知量填 `0` 的前提下，支持多公式拓扑链路传播（将前式由显式输入算得的 SI 中间量带入后式复算并注明依赖来源），并用科学计数法保留完整有效数字；`sympy` 严格包裹在 `try...except ImportError` 内，可用时补充符号化简与 `0+`/`+oo` 渐近极限检验，缺失时无缝退回纯 Python 引擎。
-3. **动态契约同步与非破坏性诚实审计（`honesty_contract_sync.py`）**：
-   - 第一阶段（`prepare`）一次性输出 `extracted_equations.csv`、`symbol_provenance.csv`、`dimensional_verification.csv`、精简简报 `/app/work/formula_brief.md`（`<= 5.5 KB`）、可读摘录 `/app/work/source_digest.txt` 及契约齐全的初始 `result.json` 与 `derivation_report.md`。
-   - 第二阶段（`audit --compact`）绝不覆盖 Agent 撰写的深度推导正文 `derivation_report.md`，专注核查 `case_id` 一致性、`output_contract` 顶层键完备性、缺失分支禁止误报 `answered`、禁止未报告符号填 `0`、禁止未依据 DOI，并在 `result.json` 超出 `22,528 B`（22 KB）时自动分级压缩确保契约完整。
-4. **分模块参考手册与离线演示样例**：配套 5 份按需查阅的专题规范文档（`references/01–05_*.md`）与独立热力学 Van 't Hoff 耦合平衡演示样例（`samples/thermo_mathml_demo/`，仅作接口与流程示意，不冒充官方评测结果）。
+1. **`formula_ledger/mml_parser.py`（W3C MathML 4.0 与多格式提取器）**：基于结构模式匹配遍历 Presentation/Content MathML 与 `<semantics>`/`<annotation>`，优先锁定 `artifacts/source-formulas.xml` 中的公式节点 ID 并合并 `artifacts/publisher-source.xml` 的正文段落语境，同步支持 LaTeX 块、CSV 原始表及四级 PDF 文本回退提取。
+2. **`formula_ledger/si_algebra.py`（有理数七维 SI 代数与拓扑复算器）**：使用 `fractions.Fraction` 表达 `[M, L, T, I, Theta, N, J]` 精确量纲向量，借助自研递归下降解析器检查等式两端、加减项及超越函数参数的量纲齐次性；通过多轮拓扑代入自动串联上游公式输出至下游公式，全程保留完整科学计数精度，且在缺少数值输入时严格拒算，绝不以 `0` 填补未知量。
+3. **`formula_ledger/abstention_probe.py`（三态符号溯源与缺失分支探针）**：将符号严格区隔为 `reported_in_text`、`context_inferred` 与 `not_reported`，自动识别无公式表示/无原始数据的残缺快照并触发诚实弃权建议（`partial` / `insufficient_evidence`）。
+4. **`formula_ledger/contract_auditor.py` 与 `formula_ledger/cli.py`（双阶段非破坏性审校闭环）**：第一阶段 `inspect` 仅写入 `/app/work/`（绝不预写空壳 `result.json`）；待 Agent 并行落盘 `/app/output/derivation_audit.md` 与 `/app/output/result.json` 后，第四步 `audit --autofix` 在不覆盖人工复核报告的前提下动态补齐契约键、执行反填零与缺失分支守卫、控制 `result.json <= 22,528 B` 并按需输出辅助 CSV 账本。
 
-**适用条件与边界**：面向离线本地文本/XML/PDF 材料的公式结构解析、符号溯源、量纲代数与数值复核；对无文本层的纯扫描件提示借助平台 OCR 工具并标注推断属性；遇到缺失公式或缺失原始数据的案例坚持诚实标明边界，绝不反推或补零。
+适用条件：离线 Python >= 3.10 环境；提供 `scripts/run_skill_safe.py` 适配三态冒烟校验，以及 `samples/arrhenius_kinetics_fixture/` 完整离线合成演示样例（仅用于说明接口流程，非正式评测输出）。
 
 ## 好效果
 
-以下全部校验均基于本机离线自检与受控回放实测（不编造任何平台评测分或外部榜单数据）：
-- **四场景内置自检（`bin/formula_verifier_cli.py --selftest`）**：覆盖（1）运行时动态生成的真实 `publisher-source.xml` + `source-formulas.xml` 耦合热力学方程解析、七维 SI 齐次校验、链路精确复算与非破坏性二阶段审计；（2）异量纲求和与带量纲指数参数陷阱精准检出；（3）模拟缺失公式快照准确触发 `missing_formula_branch=True` 并拦截强标 `answered` 与伪造公式；（4）`result.json` 超限自动压至 `<= 22 KB` 及缺目录优雅降级。
-- **三态健壮性验证**：通过 `scripts/run_skill_safe.py` 对 `normal`、`missing`、`empty` 三种输入状态执行自动化检查，均稳定以退出码 `0` 交付合法 JSON 与明确不确定性记录。
-- **端到端沙盒回放验证**：在 `samples/thermo_mathml_demo` 耦合热力学样例（含显式未报告参数 `gamma_act`）上进行完整多轮沙盒回放，验证 `result.json` 契约零缺键、`<= 22 KB` 体积受控、未报告符号零填零，以及深度推导报告完整保留；正式评测表现将由平台在固定案例上与基础 Agent 公平对照产生。
+本包不捏造任何评测分数或对比数值，最终质量增益、效率增益与对照结论以平台在相同固定案例上对基础 Agent 与加载本 Skill 的 Agent 实测记录为准。设计上可被复核人员直接检验的改进锚点包括：
+
+- **公式结构可核验**：每条提取公式均保留原始节点 ID、标签、无损 LaTeX 及结构标志，可逐节点对照原 XML；
+- **量纲与链式复算确定性**：纯确定性有理数 SI 向量检验与高精度科学计数复算消除人工换算误差与小数截断归零陷阱；
+- **缺失分支零幻觉**：对缺少公式节点与原始数据的案例自动触发 `partial`/`insufficient_evidence` 状态与显式 `missing_artifacts` 诊断，防止反推公式或零值填充污染科研结论；
+- **稳健契约交付**：离线三态（正常/缺失路径/空对象）与本地沙盒回放均保证退出码 `0`、契约键完整且 `result.json` 严格不超过 `22,528 B`。
+
+---
+
+## 包内资源清单
+
+| 路径 | 职责 |
+|---|---|
+| `SKILL.md` | 核心指令集、四步执行闭环与缺失分支红线 |
+| `formula_ledger/` | 干净室核心引擎（`mml_parser.py`、`si_algebra.py`、`abstention_probe.py`、`contract_auditor.py`、`cli.py`） |
+| `scripts/run_skill_safe.py` | 离线单案例与三态冒烟安全入口 |
+| `references/` | MathML 4.0 语义、七维 SI 代数与诚实弃权协议参考文档 |
+| `samples/arrhenius_kinetics_fixture/` | 阿伦尼乌斯热活化与 Damköhler 数合成演示样例（示意用途） |
+| `environment/resources.yaml` | 运行时环境与离线约束声明 |
