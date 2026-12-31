@@ -1,42 +1,68 @@
-package_manifest:
-  skill_name: formula-ledger-audit
-  schema_revision: "2.0"
-  entrypoint_doc: SKILL.md
-  license: ISC
+# Offline skill resource manifest for equation-dim-audit (Wave-4.5 Turn-1 Complete)
+skill:
+  name: equation-dim-audit
+  version: 4.5.0
+  entry: SKILL.md
+  license: MIT
 
-execution_environment:
-  python_min: "3.10"
-  network_access: disabled
-  stdlib_first: true
-  guarded_optional_libraries:
+runtime:
+  python: ">=3.10"
+  network: disabled
+  input_mount: read_only
+  bytecode_guard: "PYTHONDONTWRITEBYTECODE=1"
+  stdlib_primary: true
+  optional_guarded_libs:
     - sympy
-    - lxml
-    - fitz
     - pypdf
+    - fitz
 
-modules:
-  cli: formula_ledger/cli.py
-  smoke_adapter: scripts/run_skill_safe.py
-  core_components:
-    - formula_ledger/mml_parser.py
-    - formula_ledger/si_algebra.py
-    - formula_ledger/abstention_probe.py
-    - formula_ledger/contract_auditor.py
-
-documentation:
+bundled:
+  scripts:
+    - scripts/run_skill.py
+    - scripts/eqlib/__init__.py
+    - scripts/eqlib/corpus_loader.py
+    - scripts/eqlib/mml_decoder.py
+    - scripts/eqlib/si_pratt.py
+    - scripts/eqlib/provenance_ledger.py
+    - scripts/eqlib/chunk_planner.py
+    - scripts/eqlib/contract_pipeline.py
+    - scripts/eqlib/selftest_runner.py
   references:
-    - references/mathml_semantics_guide.md
-    - references/si_dimension_and_recompute.md
-    - references/abstention_and_contract.md
-  illustrative_fixture:
-    - samples/arrhenius_kinetics_fixture/case.json
-    - samples/arrhenius_kinetics_fixture/task.md
-    - samples/arrhenius_kinetics_fixture/paper_excerpt.md
-    - samples/arrhenius_kinetics_fixture/artifacts/source_formulas_mathml.txt
-    - samples/arrhenius_kinetics_fixture/README_USAGE.md
+    - references/mml_hierarchy_spec.md
+    - references/si_algebra_and_limits.md
+    - references/schema_binding_and_overlay.md
+    - references/abstention_and_recovery.md
+  examples:
+    - examples/demo-case/case.json
+    - examples/demo-case/task.md
+    - examples/demo-case/README.md
+    - examples/demo-case/artifacts/publisher-source-mathml.txt
+    - examples/demo-case/artifacts/source-formulas-mathml.txt
 
-sandbox_paths:
-  input_readonly: /input
-  work_scratch: /app/work
-  deliverables_dir: /app/output
-  max_result_json_bytes: 22528
+io:
+  input_dir: /input
+  work_dir: /app/work
+  output_dir: /app/output
+  primary_cli: scripts/run_skill.py
+  work_files:
+    - eq4_mml_manifest.md
+    - eq4_math_ctx.json
+    - eq4_baseline_result.json
+    - eq4_enrichment.json
+    - eq4_derivation_notes.md
+  output_files:
+    - result.json
+    - derivation_report.md
+    - run-review.md
+    - anomaly-report.json
+    - mathml_semantics.txt
+    - extracted_equations.csv
+    - symbol_provenance.csv
+    - dimensional_verification.csv
+  budgets:
+    result_json_max_bytes: 19000
+    chunk_max_bytes: 6000
+    manifest_max_bytes: 6500
+    enrichment_json_max_bytes: 8500
+    derivation_notes_max_bytes: 3500
+    single_write_hard_max_bytes: 10500

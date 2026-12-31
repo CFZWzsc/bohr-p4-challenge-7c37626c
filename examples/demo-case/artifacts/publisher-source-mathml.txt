@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<article xmlns:mml="http://www.w3.org/1998/Math/MathML">
+  <front>
+    <article-meta>
+      <article-id pub-id-type="doi">10.5555/demo.microfluidics.2026.01</article-id>
+      <title-group>
+        <article-title>Laminar Hydraulic Resistance and Wall Shear Calibration in Cylindrical Silica Microchannels</article-title>
+      </title-group>
+    </article-meta>
+  </front>
+  <body>
+    <sec id="sec-theory">
+      <title>Governing Equations</title>
+      <p>For steady incompressible Newtonian laminar flow in a rigid cylindrical microchannel of inner radius R = 50.0 um and axial length L = 25.0 mm, the hydraulic resistance R_h follows the Hagen-Poiseuille law under no-slip wall conditions.</p>
+      <disp-formula id="hp-eq1">
+        <label>(1)</label>
+        <mml:math>
+          <mml:mrow>
+            <mml:msub><mml:mi>R</mml:mi><mml:mi>h</mml:mi></mml:msub>
+            <mml:mo>=</mml:mo>
+            <mml:mfrac>
+              <mml:mrow><mml:mn>8</mml:mn><mml:mi>μ</mml:mi><mml:mi>L</mml:mi></mml:mrow>
+              <mml:mrow><mml:mi>π</mml:mi><mml:msup><mml:mi>R</mml:mi><mml:mn>4</mml:mn></mml:msup></mml:mrow>
+            </mml:mfrac>
+          </mml:mrow>
+        </mml:math>
+      </disp-formula>
+      <p>Under an imposed axial pressure drop Delta_P = 12.0 kPa with aqueous buffer dynamic viscosity mu = 0.89 mPa*s at 25 degC, the volumetric laminar flow rate Q is governed by Eq. (2).</p>
+      <disp-formula id="hp-eq2">
+        <label>(2)</label>
+        <mml:math>
+          <mml:mrow>
+            <mml:mi>Q</mml:mi>
+            <mml:mo>=</mml:mo>
+            <mml:mfrac>
+              <mml:mrow><mml:mi>Δ</mml:mi><mml:mi>P</mml:mi></mml:mrow>
+              <mml:msub><mml:mi>R</mml:mi><mml:mi>h</mml:mi></mml:msub>
+            </mml:mfrac>
+          </mml:mrow>
+        </mml:math>
+      </disp-formula>
+      <p>The resulting inner-wall shear stress tau_w is evaluated from Eq. (3) and was reported as 12.0 Pa in calibration runs. The Navier wall-slip length beta_s was not measured in this baseline study.</p>
+      <disp-formula id="hp-eq3">
+        <label>(3)</label>
+        <mml:math>
+          <mml:mrow>
+            <mml:msub><mml:mi>τ</mml:mi><mml:mi>w</mml:mi></mml:msub>
+            <mml:mo>=</mml:mo>
+            <mml:mfrac>
+              <mml:mrow><mml:mn>4</mml:mn><mml:mi>μ</mml:mi><mml:mi>Q</mml:mi></mml:mrow>
+              <mml:mrow><mml:mi>π</mml:mi><mml:msup><mml:mi>R</mml:mi><mml:mn>3</mml:mn></mml:msup></mml:mrow>
+            </mml:mfrac>
+          </mml:mrow>
+        </mml:math>
+      </disp-formula>
+    </sec>
+  </body>
+</article>

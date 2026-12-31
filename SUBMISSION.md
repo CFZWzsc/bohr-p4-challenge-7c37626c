@@ -1,38 +1,35 @@
-# SUBMISSION — 论文公式账本与量纲复算审校 Skill
+# 作品说明 — 论文公式层级保真与分轮量纲推导审计技能（`equation-dim-audit`）
 
 ## 好任务
 
-科研文献中的核心数学关系通常嵌套在出版商 XML/MathML 的分式、复合上下标、根式与跨公式引用链中。一旦在阅读环节被粗暴拍平成单行文本，分子分母归属、指数作用域与符号下标极易失真；同时，不同论文的符号口径与单位体系并不统一，单靠人工回查极易漏检量纲不齐次或数量级换算错误。更棘手的是真实文献快照中还存在“不含公式表示或可复算原始数据”的残缺案例，若模型盲目反推公式或用 `0` 替代未报告参数，会产生极具误导性的虚假复算结论。因此，构建一套兼顾“MathML 无损结构还原、七维 SI 量纲代数学核验、链式数值复算与缺失分支诚实弃权”的专用阅读审校 Skill 具有直接科研复核价值。
+科研文献阅读中的数学推导核验高度依赖完整公式树结构（分式嵌套、复合上下标、标准态上标、根式、矩阵与算符上下限）以及严格的量纲与参数溯源。传统线性文本抽取往往会破坏 `<mfrac>`、`<msup>`、`<msub>`、`<msubsup>` 层级，导致分子分母错配或幂次丢失；而无约束对话推理容易混淆原文定义与领域常识、漏检量纲失配与超越函数无量纲约束，更会在缺少公式节点或原始数据的研究快照上强行反推公式或把未知参数填为 `0`。本作品面向高可信科研公式复核，构建一套离线、可复跑、结合确定性符号/量纲引擎与分轮深度推导的透明审校工作流。
 
 ## 好作品
 
-本作品采用独立干净室模块化架构 `formula_ledger/`（零外部强依赖，纯 Python 标准库优先，可选 `lxml`/`fitz`/`pypdf`/`sympy` 均通过 `try ... except ImportError` 安全隔离）：
+本作品以统一命令行入口 `scripts/run_skill.py` 与独立核心库 `scripts/eqlib/` 实现 **首轮完备三步协同审计架构（Run -> Enrich -> Finalize）**：
 
-1. **`formula_ledger/mml_parser.py`（W3C MathML 4.0 与多格式提取器）**：基于结构模式匹配遍历 Presentation/Content MathML 与 `<semantics>`/`<annotation>`，优先锁定 `artifacts/source-formulas.xml` 中的公式节点 ID 并合并 `artifacts/publisher-source.xml` 的正文段落语境，同步支持 LaTeX 块、CSV 原始表及四级 PDF 文本回退提取。
-2. **`formula_ledger/si_algebra.py`（有理数七维 SI 代数与拓扑复算器）**：使用 `fractions.Fraction` 表达 `[M, L, T, I, Theta, N, J]` 精确量纲向量，借助自研递归下降解析器检查等式两端、加减项及超越函数参数的量纲齐次性；通过多轮拓扑代入自动串联上游公式输出至下游公式，全程保留完整科学计数精度，且在缺少数值输入时严格拒算，绝不以 `0` 填补未知量。
-3. **`formula_ledger/abstention_probe.py`（三态符号溯源与缺失分支探针）**：将符号严格区隔为 `reported_in_text`、`context_inferred` 与 `not_reported`，自动识别无公式表示/无原始数据的残缺快照并触发诚实弃权建议（`partial` / `insufficient_evidence`）。
-4. **`formula_ledger/contract_auditor.py` 与 `formula_ledger/cli.py`（双阶段非破坏性审校闭环）**：第一阶段 `inspect` 仅写入 `/app/work/`（绝不预写空壳 `result.json`）；待 Agent 并行落盘 `/app/output/derivation_audit.md` 与 `/app/output/result.json` 后，第四步 `audit --autofix` 在不覆盖人工复核报告的前提下动态补齐契约键、执行反填零与缺失分支守卫、控制 `result.json <= 22,528 B` 并按需输出辅助 CSV 账本。
-
-适用条件：离线 Python >= 3.10 环境；提供 `scripts/run_skill_safe.py` 适配三态冒烟校验，以及 `samples/arrhenius_kinetics_fixture/` 完整离线合成演示样例（仅用于说明接口流程，非正式评测输出）。
+1. **第一步 `run`（别名 `extract`：无损 MathML 解码、七维 SI 校验与首轮完整交付）**：
+   - `scripts/eqlib/corpus_loader.py` 兼容四类输入路径拓扑（`case.json`、`input.json`、嵌套目录及 `--case`），跳过模板/示例 JSON，除解析 JATS/MathML XML、LaTeX、Markdown 与受保护 PDF 文本层外，自动抽取 Markdown/CSV/XML 数值参数表。
+   - `scripts/eqlib/mml_decoder.py` 仅依赖标准库 `xml.etree.ElementTree` 解析全部 MathML 节点（含 `<mfrac>`、`<msup>`、`<msub>`、`<msubsup>`、`<msqrt>`、`<mroot>`、`<mtable>`、`<mover>`、`<munder>`、`<munderover>`），保留原始 XML 子树与结构化 AST 大纲，区分标准态上标与数值幂次，识别跨式依赖链，并合成通过七项结构校验的 W3C MathML 4.0 `<semantics>` 双视图文件。
+   - `scripts/eqlib/si_pratt.py` 与 `scripts/eqlib/provenance_ledger.py` 基于有理数七维量纲向量 `[M, L, T, I, Theta, N, J]` 与 Pratt 表达式/单位语法器，执行五项量纲法则检测、拓扑序链式 SI 复算（仅采用原文显式给出数值与无歧义 SI 定义常数，缺失即诚实标注 `missing_formula` / `not_computable`，严禁填零）及 `0+`/`+oo` 渐近行为探测。
+   - `scripts/eqlib/chunk_planner.py` 与 `scripts/eqlib/contract_pipeline.py` 首轮即直接输出完整 `status="answered"` 的 `/app/output/result.json`（`100..19,000 B`）及全部 8 类伴随产物，同时生成内置完整公式、原文引文与可直接复用 JSON 模板的 `<= 6,500 B` 自完备摘要清单 `/app/work/eq4_mml_manifest.md`。
+2. **第二步双小文件并行增补（`/app/work/eq4_enrichment.json <= 8,500 B` + `/app/work/eq4_derivation_notes.md <= 3,500 B`）**：
+   - Agent 仅阅读 `/app/work/eq4_mml_manifest.md` 后，同轮分别写入纯结构化精简 JSON（`eq4_enrichment.json`，含逐式推导、符号量纲复核、居中逐字引文校验的 `prose_metric_checks`、`claims`、`uncertainties`）与独立推导附录（`eq4_derivation_notes.md`，由 `finalize --autofix` 自动拼接进 `/app/output/derivation_report.md`）。
+3. **第三步 `finalize --autofix`（无损回退、交叉校验与诚实弃权守卫）**：
+   - `scripts/eqlib/contract_pipeline.py` 将有效增补与首轮确定性 MathML/SI 结论交叉比对，拦截伪造公式、缺失参数零值填充、非原文逐字引文、未落地 DOI、`/app/work` 文件名泄漏及残留占位符；若增补文件缺失、为空或损坏，无损完整保留首轮 `status="answered"` 全部交付物并以退出码 `0` 结束。
 
 ## 好效果
 
-本包不捏造任何评测分数或对比数值，最终质量增益、效率增益与对照结论以平台在相同固定案例上对基础 Agent 与加载本 Skill 的 Agent 实测记录为准。设计上可被复核人员直接检验的改进锚点包括：
+全部验证均基于离线内置回归套件与微流控 Hagen-Poiseuille 独立合成样例（`examples/demo-case/`，仅用于验证接口与工程稳定性，不冒充正式评测案例或虚构基准分）：
 
-- **公式结构可核验**：每条提取公式均保留原始节点 ID、标签、无损 LaTeX 及结构标志，可逐节点对照原 XML；
-- **量纲与链式复算确定性**：纯确定性有理数 SI 向量检验与高精度科学计数复算消除人工换算误差与小数截断归零陷阱；
-- **缺失分支零幻觉**：对缺少公式节点与原始数据的案例自动触发 `partial`/`insufficient_evidence` 状态与显式 `missing_artifacts` 诊断，防止反推公式或零值填充污染科研结论；
-- **稳健契约交付**：离线三态（正常/缺失路径/空对象）与本地沙盒回放均保证退出码 `0`、契约键完整且 `result.json` 严格不超过 `22,528 B`。
+- **八场景端到端自检（`python3 -B -X utf8 /skills/weekly-skill/scripts/run_skill.py selftest`）**：覆盖首轮独立完备交付、增补缺失/损坏无损回退、单文件 `eq4_enrichment.json` 合流、耦合微流控三方程链式精确复算（`R_h` -> `Q` -> `tau_w = 12.0 Pa`）与未测量滑移长度 `beta_s = missing (null)` 保全、`exp(L)`/`L+t`/`v=L*t` 三类量纲陷阱捕获、缺失公式分支拦截伪造方程与零填、25 方程高负载紧缩、模板 JSON 过滤与热力学标准态复算。
+- **代码卫生与静检**：全包纯标准库优先、可选第三方库（`sympy`/`pypdf`/`fitz`）均做异常降级保护，命令行顶层与入口均具备异常兜底退出码 `0`，通过 `pyflakes` 零未定义符号检查。
 
----
+## 目录结构
 
-## 包内资源清单
-
-| 路径 | 职责 |
-|---|---|
-| `SKILL.md` | 核心指令集、四步执行闭环与缺失分支红线 |
-| `formula_ledger/` | 干净室核心引擎（`mml_parser.py`、`si_algebra.py`、`abstention_probe.py`、`contract_auditor.py`、`cli.py`） |
-| `scripts/run_skill_safe.py` | 离线单案例与三态冒烟安全入口 |
-| `references/` | MathML 4.0 语义、七维 SI 代数与诚实弃权协议参考文档 |
-| `samples/arrhenius_kinetics_fixture/` | 阿伦尼乌斯热活化与 Damköhler 数合成演示样例（示意用途） |
-| `environment/resources.yaml` | 运行时环境与离线约束声明 |
+- `SKILL.md`：技能规范与首轮完备三步执行规程
+- `scripts/run_skill.py`：唯一命令行入口（`run` / `extract` / `finalize` / `selftest`）
+- `scripts/eqlib/`：语料与参数表加载、MathML 层级解码、七维 SI Pratt 引擎、三态符号溯源、分片规划、契约合流与自检模块
+- `references/`：MathML 层级规范、七维 SI 代数与极限、分轮契约协议、缺失弃权与容错手册
+- `examples/demo-case/`：微流控层流耦合方程离线演示样例
+- `environment/resources.yaml`、`environment/runtime.txt`、`LICENSE`：环境依赖清单与 MIT 许可

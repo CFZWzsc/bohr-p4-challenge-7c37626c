@@ -1,0 +1,59 @@
+{
+  "case_id": "demo-poiseuille-microchannel-01",
+  "title": "Illustrative Demo: Microfluidic Hagen-Poiseuille Resistance, Flow Rate, and Wall Shear Stress",
+  "task_instruction": "Parse the coupled MathML equations (hp-eq1, hp-eq2, hp-eq3) from artifacts/source-formulas-mathml.txt and artifacts/publisher-source-mathml.txt, assemble a three-tier provenance symbol table preserving unmeasured boundary slip length beta_s as not_reported (null), audit 7-base SI dimensional homogeneity, check limiting regimes, and recompute exact SI values for R_h, Q, and tau_w.",
+  "symbols": {
+    "R_h": {
+      "definition": "Cylindrical microchannel hydraulic resistance",
+      "unit": "Pa*s/m^3",
+      "provenance": "reported_in_text:artifacts/publisher-source-mathml.txt"
+    },
+    "Q": {
+      "definition": "Volumetric laminar flow rate through circular channel",
+      "unit": "m^3/s",
+      "provenance": "reported_in_text:artifacts/publisher-source-mathml.txt"
+    },
+    "tau_w": {
+      "definition": "Steady laminar wall shear stress at inner channel radius",
+      "unit": "Pa",
+      "provenance": "reported_in_text:artifacts/publisher-source-mathml.txt"
+    },
+    "mu": {
+      "definition": "Dynamic shear viscosity of aqueous buffer at 25 degC",
+      "unit": "mPa*s",
+      "value": 0.89,
+      "provenance": "reported_in_text:artifacts/publisher-source-mathml.txt"
+    },
+    "L": {
+      "definition": "Straight microchannel axial length",
+      "unit": "mm",
+      "value": 25.0,
+      "provenance": "reported_in_text:artifacts/publisher-source-mathml.txt"
+    },
+    "R": {
+      "definition": "Inner circular cross-section radius",
+      "unit": "um",
+      "value": 50.0,
+      "provenance": "reported_in_text:artifacts/publisher-source-mathml.txt"
+    },
+    "Delta_P": {
+      "definition": "Imposed axial pressure drop across channel length",
+      "unit": "kPa",
+      "value": 12.0,
+      "provenance": "reported_in_text:artifacts/publisher-source-mathml.txt"
+    },
+    "beta_s": {
+      "definition": "Navier wall-slip length parameter (explicitly unmeasured in no-slip baseline)",
+      "unit": "m",
+      "provenance": "not_reported"
+    }
+  },
+  "output_contract": {
+    "case_id": "verbatim case identifier",
+    "status": "answered|partial|insufficient_evidence|input_error",
+    "result": "structured equation inventory, symbol ledger, dimensional audit, and SI recomputation",
+    "evidence": "list of verbatim source quotes with file and node locators",
+    "claims": "anchored scientific verification statements",
+    "uncertainties": "missing parameters, scope limits, or verification caveats"
+  }
+}
